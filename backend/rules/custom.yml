@@ -1,0 +1,148 @@
+rules:
+  - id: division-by-length
+    languages: [python]
+    severity: WARNING
+    message: This divides by the length of `$X` without checking for an empty value. If `$X` is empty, Python raises ZeroDivisionError.
+    metadata: {title: "Possible division by zero", category: correctness, cwe: "CWE-369: Divide By Zero"}
+    patterns:
+      - pattern-either:
+          - pattern: $A / len($X)
+          - pattern: $A // len($X)
+          - pattern: $A % len($X)
+      - pattern-not-inside: |
+          if not $X:
+              ...
+              return ...
+          ...
+      - pattern-not-inside: |
+          if not $X:
+              ...
+              raise ...
+          ...
+      - pattern-not-inside: |
+          if len($X) == 0:
+              ...
+              return ...
+          ...
+      - pattern-not-inside: |
+          if len($X) == 0:
+              ...
+              raise ...
+          ...
+      - pattern-not-inside: |
+          if $X:
+              ...
+      - pattern-not-inside: |
+          if len($X) > 0:
+              ...
+      - pattern-not-inside: $B if $X else $C
+      - pattern-not-inside: |
+          for $I in $X:
+              ...
+
+  - id: index-past-end
+    languages: [python]
+    severity: ERROR
+    message: The loop runs one step past the end of `$X`, so `$X[$I]` raises IndexError on the last step.
+    metadata: {title: "Index past the end", category: correctness, cwe: "CWE-193: Off-by-one Error"}
+    patterns:
+      - pattern: |
+          for $I in range(len($X) + 1):
+              $...BODY
+      - metavariable-pattern:
+          metavariable: $...BODY
+          pattern: $X[$I]
+
+  - id: hardcoded-key
+    languages: [python]
+    severity: WARNING
+    message: A secret key is written directly in the code. Anyone who can read the file can use it.
+    metadata: {title: "Secret key in the code", category: security, cwe: "CWE-798: Use of Hard-coded Credentials"}
+    patterns:
+      - pattern: $NAME = "$VALUE"
+      - metavariable-regex: {metavariable: $NAME, regex: "(?i).*(api|access|private|secret)_?key.*"}
+      - metavariable-regex: {metavariable: $VALUE, regex: ".{6,}"}
+
+  - id: js-hardcoded-secret
+    languages: [javascript]
+    severity: WARNING
+    message: A password or key is written directly in the code. Anyone who can read the file can use it.
+    metadata: {title: "Secret in the code", category: security, cwe: "CWE-798: Use of Hard-coded Credentials"}
+    patterns:
+      - pattern-either:
+          - pattern: $NAME = "$VALUE"
+          - pattern: "({$NAME: \"$VALUE\"})"
+      - metavariable-regex: {metavariable: $NAME, regex: "(?i).*(password|passwd|secret|token|(api|access|private)_?key).*"}
+      - metavariable-regex: {metavariable: $VALUE, regex: ".{6,}"}
+
+  - id: js-division-by-length
+    languages: [javascript]
+    severity: WARNING
+    message: This divides by the length of `$X` without checking for an empty value. If `$X` is empty, the result is NaN or Infinity.
+    metadata: {title: "Possible division by zero", category: correctness, cwe: "CWE-369: Divide By Zero"}
+    patterns:
+      - pattern: $A / $X.length
+      - pattern-not-inside: |
+          if (!$X.length) { ... return ...; }
+          ...
+      - pattern-not-inside: |
+          if ($X.length === 0) { ... return ...; }
+          ...
+      - pattern-not-inside: |
+          if ($X.length === 0) return ...;
+          ...
+      - pattern-not-inside: |
+          if (!$X.length) return ...;
+          ...
+      - pattern-not-inside: "$X.length ? $B : $C"
+
+  - id: js-index-past-end
+    languages: [javascript]
+    severity: ERROR
+    message: The loop condition uses `<=`, so the last step reads past the end of `$X` and gets undefined.
+    metadata: {title: "Index past the end", category: correctness, cwe: "CWE-193: Off-by-one Error"}
+    pattern: "for (...; $I <= $X.length; ...) { ... }"
+
+  - id: js-compare-nan
+    languages: [javascript]
+    severity: ERROR
+    message: Comparing with NaN is always false. Use Number.isNaN() instead.
+    metadata: {title: "Comparison with NaN", category: correctness}
+    pattern-either:
+      - pattern: $X === NaN
+      - pattern: $X == NaN
+
+  - id: js-loose-equality
+    languages: [javascript]
+    severity: INFO
+    message: "`==` converts types before comparing, so values such as 0 and \"\" count as equal. Use `===`."
+    metadata: {title: "Loose equality", category: maintainability}
+    patterns:
+      - pattern: $X == $Y
+      - pattern-not: $X == null
+      - pattern-not: $X == NaN
+
+  - id: js-eval
+    languages: [javascript]
+    severity: ERROR
+    message: eval() runs any text as code. If a user can influence that text, they can run their own code.
+    metadata: {title: "Use of eval", category: security, cwe: "CWE-95: Eval Injection"}
+    patterns:
+      - pattern: eval($X)
+      - pattern-not: eval("...")
+
+  - id: js-inner-html
+    languages: [javascript]
+    severity: WARNING
+    message: Assigning to innerHTML can run scripts hidden in the text. Use textContent for plain text.
+    metadata: {title: "Unsafe innerHTML", category: security, cwe: "CWE-79: Cross-site Scripting"}
+    patterns:
+      - pattern: $X.innerHTML = $Y
+      - pattern-not: $X.innerHTML = "..."
+
+  - id: js-empty-catch
+    languages: [javascript]
+    severity: WARNING
+    message: The error is caught and ignored, so failures here will be invisible.
+    metadata: {title: "Error ignored", category: correctness, cwe: "CWE-390: Error Condition Without Action"}
+    pattern: "try { ... } catch ($E) { }"

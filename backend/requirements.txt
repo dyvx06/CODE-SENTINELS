@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+sqlalchemy
+psycopg[binary]
+httpx
+jinja2
+pylint
+bandit
+semgrep
+tree-sitter
+tree-sitter-python
+tree-sitter-javascript
+pytest
+pytest-xdist

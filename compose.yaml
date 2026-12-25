@@ -1,0 +1,47 @@
+# Start with "docker compose up -d", then open http://localhost:8000
+services:
+  app:
+    build: .
+    # 127.0.0.1 keeps the app off the network: only this computer can open it.
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://db/codesentinel
+      PGHOST: db
+      PGUSER: codesentinel
+      PGPASSWORD: codesentinel
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b}
+    volumes:
+      # Lets the app start a sandbox container for each test run.
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      db: {condition: service_healthy}
+      sandbox: {condition: service_completed_successfully}
+
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: codesentinel, POSTGRES_PASSWORD: codesentinel}
+    volumes: ["database:/var/lib/postgresql/data"]
+    healthcheck: {test: pg_isready -h 127.0.0.1 -U codesentinel, interval: 2s, retries: 30}
+
+  ollama:
+    image: ollama/ollama
+    volumes: ["models:/root/.ollama"]
+
+  # Downloads the AI model, then stops.
+  model:
+    image: ollama/ollama
+    command: pull ${OLLAMA_MODEL:-qwen3.5:4b}
+    environment: {OLLAMA_HOST: "ollama:11434"}
+    depends_on: [ollama]
+    restart: on-failure
+
+  # Only builds the image that test runs use, then stops.
+  sandbox:
+    build: ./sandbox
+    image: codesentinel-sandbox
+    entrypoint: "true"
+
+volumes:
+  database:
+  models:
